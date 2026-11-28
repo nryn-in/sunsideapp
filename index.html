@@ -6,6 +6,15 @@
     <meta name="description" content="Pick the shady (or sunny) side of your bus, train or flight." />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☀️</text></svg>" />
     <title>SunSide</title>
+    <script>
+      // Apply the theme before first paint (system by default) to avoid a light flash.
+      (function () {
+        var p = 'system';
+        try { p = localStorage.getItem('sunside-theme') || 'system'; } catch (e) {}
+        var dark = p === 'dark' || (p !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

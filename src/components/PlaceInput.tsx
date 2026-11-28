@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { inputCls, labelCls } from './ui'
 import { searchAirports, searchPlaces, type Place } from '../lib/routing'
 
 interface Props {
@@ -59,9 +60,9 @@ export default function PlaceInput({ label, value, onChange, airportsOnly, place
 
   return (
     <div className="relative" ref={boxRef}>
-      <label className="block text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1">{label}</label>
+      <label className={labelCls}>{label}</label>
       <input
-        className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-base outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
+        className={inputCls}
         value={text}
         placeholder={placeholder}
         onFocus={() => setOpen(true)}
@@ -79,15 +80,15 @@ export default function PlaceInput({ label, value, onChange, airportsOnly, place
       />
       {busy && <span className="absolute right-3 top-9 text-xs text-stone-400">searching…</span>}
       {open && items.length > 0 && (
-        <ul className="absolute z-[1000] mt-1 max-h-72 w-full overflow-auto rounded-xl border border-stone-200 bg-white shadow-lg">
+        <ul className="absolute z-[1000] mt-1 max-h-72 w-full overflow-auto rounded-lg border border-stone-200 bg-surface shadow-lg">
           {items.map((p, i) => (
             <li
               key={`${p.label}-${p.lat}-${p.lon}`}
               onMouseDown={(e) => { e.preventDefault(); pick(p) }}
               onMouseEnter={() => setActive(i)}
-              className={`cursor-pointer px-3 py-2 ${i === active ? 'bg-amber-50' : ''}`}
+              className={`cursor-pointer px-3 py-2 ${i === active ? 'bg-stone-100' : ''}`}
             >
-              <div className="text-sm font-medium">{p.iata ? '✈️ ' : '📍 '}{p.label}</div>
+              <div className="text-sm font-medium">{p.label}</div>
               {p.sub && <div className="text-xs text-stone-500">{p.sub}</div>}
             </li>
           ))}

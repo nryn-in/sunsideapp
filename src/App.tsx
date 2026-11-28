@@ -7,6 +7,13 @@ import { analyze, type Analysis } from './lib/sunside'
 import { greatCircle, haversine, type LatLng } from './lib/geo'
 import { roadRoute, searchAirports, type Place } from './lib/routing'
 import { fmtDuration, fmtTime, todayISO, tzAt, zonedToUtc } from './lib/time'
+import { useTheme, type ThemePref } from './lib/theme'
+
+const THEMES: { id: ThemePref; icon: string; label: string; short: string }[] = [
+  { id: 'system', icon: '◐', label: 'System theme', short: 'Auto' },
+  { id: 'light', icon: '○', label: 'Light theme', short: 'Light' },
+  { id: 'dark', icon: '●', label: 'Dark theme', short: 'Dark' },
+]
 
 interface Result {
   input: TripInput
@@ -23,16 +30,16 @@ const airport = (code: string): Place => searchAirports(code, 1)[0]
 
 const EXAMPLES: { label: string; input: Partial<TripInput> }[] = [
   {
-    label: '🚌 Bhubaneswar → Kolkata, 07:00',
+    label: 'Bhubaneswar → Kolkata, bus 07:00',
     input: {
       mode: 'bus', start: '07:00', end: '',
       from: { label: 'Bhubaneswar', sub: 'Odisha, India', lat: 20.2961, lon: 85.8245 },
       to: { label: 'Kolkata', sub: 'West Bengal, India', lat: 22.5726, lon: 88.3639 },
     },
   },
-  { label: '✈️ DEL → BOM, 17:30', input: { mode: 'flight', start: '17:30', end: '', from: airport('DEL'), to: airport('BOM') } },
+  { label: 'DEL → BOM, flight 17:30', input: { mode: 'flight', start: '17:30', end: '', from: airport('DEL'), to: airport('BOM') } },
   {
-    label: '🚆 Delhi → Jaipur, 06:05',
+    label: 'Delhi → Jaipur, train 06:05',
     input: {
       mode: 'train', start: '06:05', end: '10:40',
       from: { label: 'New Delhi', sub: 'Delhi, India', lat: 28.6428, lon: 77.2190 },
@@ -49,6 +56,7 @@ export default function App() {
   const [index, setIndex] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [theme, setTheme] = useTheme()
 
   async function run(inp: TripInput = input) {
     if (!inp.from || !inp.to) return
@@ -110,27 +118,33 @@ export default function App() {
       )}`
     : ''
 
+  const nextTheme = THEMES[(THEMES.findIndex((t) => t.id === theme) + 1) % THEMES.length]
+  const currentTheme = THEMES.find((t) => t.id === theme)!
+
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-12">
-      <header className="flex items-center justify-between py-5">
-        <div className="flex items-center gap-2">
-          <span className="text-3xl">☀️</span>
-          <div>
-            <h1 className="text-xl font-black tracking-tight">SunSide</h1>
-            <p className="text-xs text-stone-500">Pick the shady side of your bus, train or flight</p>
-          </div>
-        </div>
+    <div className="mx-auto max-w-5xl px-4 pb-10">
+      <header className="flex items-center justify-between py-6">
+        <h1 className="text-base font-semibold tracking-tight">SunSide</h1>
+        <button
+          onClick={() => setTheme(nextTheme.id)}
+          title={`${currentTheme.label}. Switch to ${nextTheme.label.toLowerCase()}`}
+          aria-label={`${currentTheme.label}. Switch to ${nextTheme.label.toLowerCase()}`}
+          className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs text-stone-500 hover:bg-stone-100 hover:text-stone-900"
+        >
+          <span className="text-sm leading-none">{currentTheme.icon}</span>
+          {currentTheme.short}
+        </button>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-[380px_1fr]">
-        <div className="space-y-5">
-          <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-            <TripForm value={input} onChange={setInput} onSubmit={() => run()} loading={loading} />
-            {error && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-          </div>
-          {!result && (
-            <div className="space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wide text-stone-500">Try an example</div>
+      <div className="grid gap-8 lg:grid-cols-[320px_1fr]">
+        <div className="space-y-8">
+          <TripForm value={input} onChange={setInput} onSubmit={() => run()} loading={loading} />
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          {result ? (
+            <Recommendation rec={result.analysis.rec} mode={result.input.mode} note={result.note} summary={summary} />
+          ) : (
+            <div className="space-y-1.5 text-sm">
+              <div className="text-xs text-stone-400">Examples</div>
               {EXAMPLES.map((ex) => (
                 <button
                   key={ex.label}
@@ -139,26 +153,17 @@ export default function App() {
                     setInput(next)
                     run(next)
                   }}
-                  className="block w-full rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-left text-sm hover:border-amber-400"
+                  className="block text-left text-stone-600 underline decoration-stone-300 underline-offset-4 hover:text-stone-900"
                 >
                   {ex.label}
                 </button>
               ))}
             </div>
           )}
-          {result && (
-            <Recommendation
-              rec={result.analysis.rec}
-              mode={result.input.mode}
-              prefer={result.input.prefer}
-              note={result.note}
-              summary={summary}
-            />
-          )}
         </div>
 
-        <div className="space-y-5">
-          <div className="h-[360px] overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm lg:h-[440px]">
+        <div className="space-y-4">
+          <div className="h-[340px] overflow-hidden rounded-2xl bg-stone-100 lg:h-[480px]">
             <RouteMap
               points={result?.points ?? null}
               samples={result?.analysis.samples ?? null}
@@ -167,20 +172,12 @@ export default function App() {
               to={result?.input.to}
             />
           </div>
-          {result ? (
-            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-              <SunTimeline analysis={result.analysis} tz={result.tzFrom} index={index} onIndex={setIndex} />
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-stone-300 p-6 text-center text-sm text-stone-500">
-              Enter a trip to see where the sun will be, minute by minute.
-            </div>
-          )}
+          {result && <SunTimeline analysis={result.analysis} tz={result.tzFrom} index={index} onIndex={setIndex} />}
         </div>
       </div>
 
-      <footer className="mt-10 text-center text-xs text-stone-400">
-        Sun position by SunCalc · Maps &amp; places © OpenStreetMap contributors · Routing by OSRM · Search by Photon
+      <footer className="mt-12 text-[11px] text-stone-400">
+        SunCalc · OpenStreetMap · OSRM · Photon
       </footer>
     </div>
   )

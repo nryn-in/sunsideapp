@@ -136,9 +136,10 @@ export function recommend(L: number, Rt: number, lMin: number, rMin: number, day
       ? `Slightly better: ${sideName}`
       : `Sit on the ${sideName} side`
   const detail =
-    prefer === 'avoid'
-      ? `The ${side} side gets only ${pct}% of the side sun on this trip.` +
-        (confidence === 'weak' ? ' The sun switches sides, so expect some sun either way.' : '')
-      : `The ${side} side gets ${pct}% of the side sun, good for views and warmth.`
+    confidence === 'weak'
+      ? 'The sun switches sides, so expect some either way.'
+      : prefer === 'avoid'
+        ? pct < 10 ? 'Shade almost the whole way.' : 'Shade for most of the trip.'
+        : 'Sun for most of the trip.'
   return { ...base, side, leftShare, rightShare, confidence, headline, detail }
 }
