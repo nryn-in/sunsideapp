@@ -13,9 +13,15 @@ function readPref(): ThemePref {
   return 'system'
 }
 
+/** Page colours, also used for the phone browser's toolbar. Keep in sync with index.css. */
+const PAGE = { light: '#fafaf9', dark: '#121110' }
+
 function apply(pref: ThemePref) {
   const dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.classList.toggle('dark', dark)
+  document
+    .querySelectorAll('meta[name="theme-color"]')
+    .forEach((m) => m.setAttribute('content', dark ? PAGE.dark : PAGE.light))
 }
 
 /** Theme preference, defaulting to the system setting and following it live. */

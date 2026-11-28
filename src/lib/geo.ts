@@ -77,6 +77,21 @@ export class Path {
     }
   }
 
+  /** The stretch of path between distances d0 and d1 (km), with interpolated ends. */
+  slice(d0: number, d1: number): LatLng[] {
+    const { cum, points } = this
+    let lo = 0, hi = cum.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (cum[mid] <= d0) lo = mid + 1
+      else hi = mid
+    }
+    const out: LatLng[] = [this.at(d0)]
+    for (let k = lo; k < cum.length && cum[k] < d1; k++) out.push(points[k])
+    out.push(this.at(d1))
+    return out
+  }
+
   /** Heading at distance d, smoothed over a small window (km) to ignore tiny wiggles. */
   headingAt(d: number, window = 0.6): number {
     const a = Math.max(0, Math.min(d - window / 2, this.total - window))

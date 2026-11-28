@@ -2,11 +2,22 @@
 
 Pick the shady (or sunny) side of your bus, train or flight.
 
-Enter from/to, mode, date, departure and (optionally) arrival time. SunSide follows the route minute by minute, works out where the sun is relative to the vehicle, and recommends a side. It shows:
+Four quick screens, one question each, then the answer on a map:
 
-- a recommendation card (side, % of side sun, minutes of sun per side, seat hint)
-- a map with the route coloured by sun side, plus a marker showing heading and sun direction
-- a timeline for the left and right windows (darker = stronger glare) with a scrubber, and sunrise/sunset events
+1. How are you travelling? (bus, train or flight)
+2. Where from?
+3. Where to?
+4. When? (date, departure, optional arrival)
+
+The last screen shows the route on a full-screen map with the suggestion in a sheet over it:
+
+- **Sit on the left / right**, with a one-line reason and a seat hint (door side, window seat A, …)
+- the route drawn plain where your side is shaded, amber where the sun reaches it, dotted at night
+- the vehicle on the map with the sun, its rays and a glow on the lit side; the map dims after sunset
+- a left/right timeline you can drag or play, with sunrise/sunset jumps
+- an **I want Shade / Sun** switch that flips the answer instantly
+
+Back works like pages: the on-screen arrow, the browser back button or the phone's back gesture.
 
 ## How it works
 - **Routes**: OSRM road route for bus/train (train uses the road as an approximation); great-circle path for flights.

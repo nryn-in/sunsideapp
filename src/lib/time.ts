@@ -43,7 +43,38 @@ export function fmtDuration(ms: number): string {
   return h ? `${h}h ${m.toString().padStart(2, '0')}m` : `${m}m`
 }
 
+const toISO = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+const fromISO = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
 export function todayISO(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return toISO(new Date())
+}
+
+export function addDaysISO(iso: string, days: number): string {
+  const d = fromISO(iso)
+  d.setDate(d.getDate() + days)
+  return toISO(d)
+}
+
+/** "Today, 29 Nov", "Tomorrow, 30 Nov" or "Mon 1 Dec". */
+export function fmtDay(iso: string): string {
+  const d = fromISO(iso)
+  const short = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(d)
+  const today = todayISO()
+  if (iso === today) return `Today, ${short}`
+  if (iso === addDaysISO(today, 1)) return `Tomorrow, ${short}`
+  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).format(d)
+}
+
+/** Current local time rounded up to the next quarter hour, as "HH:MM". */
+export function nextQuarterHour(): string {
+  const now = new Date()
+  let mins = Math.ceil((now.getHours() * 60 + now.getMinutes() + 1) / 15) * 15
+  if (mins >= 24 * 60) mins = 24 * 60 - 15
+  return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
 }

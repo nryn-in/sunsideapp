@@ -6,15 +6,17 @@
 @theme {
   --color-surface: #ffffff;
   --color-page: #fafaf9;
+  --color-sun: #f59e0b;
 }
 
 :root { color-scheme: light; }
 
-/* Dark theme: mirror the palettes used in the UI so every class adapts automatically. */
+/* Dark theme: page/surface colours (keep in sync with lib/theme.ts), and the palettes
+   used in the UI mirrored so every class adapts automatically. */
 .dark {
   color-scheme: dark;
-  --color-surface: oklch(24% 0.006 56);
-  --color-page: oklch(17% 0.005 50);
+  --color-surface: #1c1a18;
+  --color-page: #121110;
   --color-stone-50: oklch(14.7% 0.004 49.25);
   --color-stone-100: oklch(21.6% 0.006 56.043);
   --color-stone-200: oklch(26.8% 0.007 34.298);
@@ -50,21 +52,51 @@
   --color-red-950: oklch(97.1% 0.013 17.38);
 }
 
+html { -webkit-tap-highlight-color: transparent; }
 body {
   background: var(--color-page);
-  -webkit-font-smoothing: antialiased;
   color: var(--color-stone-900);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
-.leaflet-container { font: inherit; background: var(--color-stone-100); }
-.sun-marker { background: none; border: none; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
 
-/* Quiet, grey map so the route and sunlight stand out */
+/* Screen transitions */
+@keyframes step-in-fwd { from { opacity: 0; transform: translateX(28px); } }
+@keyframes step-in-back { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes sheet-up { from { opacity: 0; transform: translateY(40px); } }
+@keyframes fade-in { from { opacity: 0; } }
+.step-in-fwd { animation: step-in-fwd .32s cubic-bezier(.2, .8, .2, 1) both; }
+.step-in-back { animation: step-in-back .32s cubic-bezier(.2, .8, .2, 1) both; }
+.sheet-in { animation: sheet-up .45s cubic-bezier(.2, .8, .2, 1) both; }
+.fade-in { animation: fade-in .35s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .step-in-fwd, .step-in-back, .sheet-in, .fade-in { animation: none; }
+}
+
+/* Map: quiet grey tiles so the route and sunlight stand out */
+.leaflet-container { font: inherit; background: var(--color-stone-100); }
 .leaflet-tile-pane { filter: grayscale(1) contrast(0.9) brightness(1.04); transition: filter .3s; }
 .dark .leaflet-tile-pane { filter: grayscale(1) invert(1) contrast(0.85) brightness(0.9); }
 .leaflet-tile-pane.is-night { filter: grayscale(1) brightness(0.6); }
 .dark .leaflet-tile-pane.is-night { filter: grayscale(1) invert(1) contrast(0.85) brightness(0.55); }
+.leaflet-container .leaflet-control-attribution {
+  margin: max(0.5rem, env(safe-area-inset-top)) 0.5rem 0 0;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 10px;
+  background: color-mix(in oklab, var(--color-surface) 80%, transparent);
+  color: var(--color-stone-500);
+}
+.leaflet-container .leaflet-control-attribution a { color: var(--color-stone-600); }
 
-/* Map controls in dark mode */
-.dark .leaflet-control-attribution { background: color-mix(in oklab, var(--color-surface) 80%, transparent); color: var(--color-stone-500); }
-.dark .leaflet-control-attribution a { color: var(--color-stone-600); }
+/* Route and marker colours follow the theme */
+.route-shade { stroke: var(--color-stone-900); }
+.route-sun { stroke: var(--color-sun); }
+.route-night { stroke: var(--color-stone-400); }
+.route-stop { stroke: var(--color-stone-900); fill: var(--color-surface); }
+.route-stop-end { fill: var(--color-stone-900); }
+.sun-marker { background: none; border: none; }
+.marker-arrow { fill: var(--color-stone-900); stroke: var(--color-surface); }

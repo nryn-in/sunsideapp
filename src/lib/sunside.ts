@@ -3,38 +3,50 @@ import { Path, type LatLng } from './geo'
 
 export type Mode = 'bus' | 'train' | 'flight'
 export type Prefer = 'avoid' | 'seek'
-export type Side = 'left' | 'right' | 'front' | 'back' | 'night'
+export type SeatSide = 'left' | 'right'
+export type Side = SeatSide | 'front' | 'back' | 'night'
 
 export interface Sample {
   t: Date
+  /** Distance along the route, km. */
+  dist: number
   pos: LatLng
   heading: number // deg, clockwise from north
   sunAz: number // deg, clockwise from north
   sunAlt: number // deg above horizon
   rel: number // sun azimuth relative to heading, -180..180 (negative = left)
   side: Side
-  /** 0..1 — how strongly the sun hits a side window (low, side-on sun = 1). */
+  /** 0..1, how strongly the sun hits a side window (low, side-on sun = 1). */
   intensity: number
 }
 
+/** Glare-weighted sun (intensity × minutes) on each side, plus minutes of daylight. */
+export interface Totals {
+  left: number
+  right: number
+  daylight: number
+}
+
 export interface Recommendation {
-  side: 'left' | 'right' | null
-  /** Share of side-window sun that lands on each side, 0..1 (sums to 1 when there is any sun). */
-  leftShare: number
-  rightShare: number
-  /** Minutes with noticeable sun on each side. */
-  leftMinutes: number
-  rightMinutes: number
-  daylightMinutes: number
+  side: SeatSide | null
+  /** Share of all side sun that lands on the recommended side, 0..1. */
+  share: number
   confidence: 'strong' | 'moderate' | 'weak' | 'none'
   headline: string
   detail: string
 }
 
+export interface SunEvent {
+  t: Date
+  kind: 'sunrise' | 'sunset'
+  side: Side
+}
+
 export interface Analysis {
   samples: Sample[]
+  totals: Totals
   rec: Recommendation
-  events: { t: Date; kind: 'sunrise' | 'sunset'; side: Side }[]
+  events: SunEvent[]
 }
 
 /** Below this altitude the sun is considered down. At cruise altitude the horizon dips ~3°. */
@@ -61,6 +73,11 @@ export function relAngle(sunAz: number, heading: number): number {
   return r
 }
 
+/** Is there noticeable sun on this side of the vehicle at this moment? */
+export function sunOnSide(s: Sample, side: SeatSide): boolean {
+  return s.side !== 'night' && s.intensity >= 0.1 && (side === 'left' ? s.rel < 0 : s.rel >= 0)
+}
+
 export function analyze(points: LatLng[], start: Date, end: Date, mode: Mode, prefer: Prefer = 'avoid'): Analysis {
   const path = new Path(points)
   const durMs = Math.max(60_000, end.getTime() - start.getTime())
@@ -72,13 +89,13 @@ export function analyze(points: LatLng[], start: Date, end: Date, mode: Mode, pr
   for (let i = 0; i <= n; i++) {
     const f = i / n
     const t = new Date(start.getTime() + f * durMs)
-    const d = f * path.total
-    const pos = path.at(d)
-    const heading = path.headingAt(d, mode === 'flight' ? 20 : 0.6)
+    const dist = f * path.total
+    const pos = path.at(dist)
+    const heading = path.headingAt(dist, mode === 'flight' ? 20 : 0.6)
     const sun = getPosition(t, pos.lat, pos.lon)
     const rel = relAngle(sun.azimuth, heading)
     samples.push({
-      t, pos, heading,
+      t, dist, pos, heading,
       sunAz: sun.azimuth,
       sunAlt: sun.altitude,
       rel,
@@ -87,59 +104,52 @@ export function analyze(points: LatLng[], start: Date, end: Date, mode: Mode, pr
     })
   }
 
-  // Each sample stands for `stepMin` minutes (half at the ends).
-  let L = 0, Rt = 0, lMin = 0, rMin = 0, dayMin = 0
+  // Each sample stands for durMin / n minutes (half at the ends).
+  const totals: Totals = { left: 0, right: 0, daylight: 0 }
   samples.forEach((s, i) => {
     const w = (i === 0 || i === n ? 0.5 : 1) * (durMin / n)
-    if (s.side !== 'night') dayMin += w
-    if (s.rel < 0) L += s.intensity * w
-    else Rt += s.intensity * w
-    if (s.intensity > 0.15) {
-      if (s.rel < 0) lMin += w
-      else rMin += w
-    }
+    if (s.side !== 'night') totals.daylight += w
+    if (s.rel < 0) totals.left += s.intensity * w
+    else totals.right += s.intensity * w
   })
 
-  const events: Analysis['events'] = []
+  const th = nightThreshold(mode)
+  const events: SunEvent[] = []
   for (let i = 1; i < samples.length; i++) {
-    const th = nightThreshold(mode)
     const a = samples[i - 1], b = samples[i]
     if (a.sunAlt <= th && b.sunAlt > th) events.push({ t: b.t, kind: 'sunrise', side: classify(b.rel, th + 0.1, mode) })
     if (a.sunAlt > th && b.sunAlt <= th) events.push({ t: a.t, kind: 'sunset', side: classify(a.rel, th + 0.1, mode) })
   }
 
-  return { samples, rec: recommend(L, Rt, lMin, rMin, dayMin, prefer), events }
+  return { samples, totals, rec: recommend(totals, prefer), events }
 }
 
-export function recommend(L: number, Rt: number, lMin: number, rMin: number, dayMin: number, prefer: Prefer): Recommendation {
-  const total = L + Rt
-  const base = { leftMinutes: Math.round(lMin), rightMinutes: Math.round(rMin), daylightMinutes: Math.round(dayMin) }
-  if (total < 3 || dayMin < 5) {
+export function recommend(t: Totals, prefer: Prefer): Recommendation {
+  const total = t.left + t.right
+  if (t.daylight < 5) {
     return {
-      ...base, side: null, leftShare: 0, rightShare: 0, confidence: 'none',
-      headline: dayMin < 5 ? 'No sun on this trip' : 'Barely any side sun',
-      detail: dayMin < 5
-        ? 'The sun is below the horizon for the whole journey. Sit on whichever side you like.'
-        : 'The sun stays mostly ahead, behind or high overhead. Either side is fine.',
+      side: null, share: 0, confidence: 'none',
+      headline: 'No sun on this trip',
+      detail: 'The sun is down the whole way, so any side works.',
     }
   }
-  const leftShare = L / total
-  const rightShare = Rt / total
-  const shady: 'left' | 'right' = L <= Rt ? 'left' : 'right'
-  const side = prefer === 'avoid' ? shady : shady === 'left' ? 'right' : 'left'
-  const gap = Math.abs(leftShare - rightShare)
+  if (total < 3) {
+    return {
+      side: null, share: 0, confidence: 'none',
+      headline: 'Any side works',
+      detail: 'The sun stays ahead, behind or high overhead.',
+    }
+  }
+  const shady: SeatSide = t.left <= t.right ? 'left' : 'right'
+  const side: SeatSide = prefer === 'avoid' ? shady : shady === 'left' ? 'right' : 'left'
+  const share = (side === 'left' ? t.left : t.right) / total
+  const gap = Math.abs(t.left - t.right) / total
   const confidence = gap > 0.6 ? 'strong' : gap > 0.25 ? 'moderate' : 'weak'
-  const pct = Math.round((side === 'left' ? leftShare : rightShare) * 100)
-  const sideName = side.toUpperCase()
-  const headline =
-    confidence === 'weak'
-      ? `Slightly better: ${sideName}`
-      : `Sit on the ${sideName} side`
   const detail =
     confidence === 'weak'
-      ? 'The sun switches sides, so expect some either way.'
+      ? 'Only slightly better. The sun switches sides.'
       : prefer === 'avoid'
-        ? pct < 10 ? 'Shade almost the whole way.' : 'Shade for most of the trip.'
-        : 'Sun for most of the trip.'
-  return { ...base, side, leftShare, rightShare, confidence, headline, detail }
+        ? share < 0.1 ? 'Shade almost the whole way.' : 'Shade for most of the trip.'
+        : share > 0.9 ? 'Sun almost the whole way.' : 'Sun for most of the trip.'
+  return { side, share, confidence, headline: `Sit on the ${side}`, detail }
 }
