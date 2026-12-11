@@ -3,6 +3,7 @@ import { History, LoaderCircle, MapPin, Plane, Search, X } from 'lucide-react'
 import type { LatLng } from '../lib/geo'
 import type { Mode } from '../lib/sunside'
 import { POPULAR_AIRPORTS, airportByCode, searchAirports, searchPlaces, type Place } from '../lib/routing'
+import { track } from '../lib/analytics'
 import { addRecent, getRecent, samePlace } from '../lib/recent'
 
 interface Props {
@@ -85,6 +86,7 @@ export default function PlaceStep({ mode, value, onPick, onClear, near, exclude,
         if (!ctl.signal.aborted) {
           setResults([])
           setFailed(true)
+          track('search_failed', { mode })
         }
       } finally {
         if (!ctl.signal.aborted) setBusy(false)

@@ -42,3 +42,7 @@ npm run build   # static files in dist/, deploy anywhere (GitHub Pages, Vercel, 
 
 ## Ideas for later
 Real bus/train timetables, rail geometry (OpenRailwayMap), share links, PWA/offline, terrain shade.
+
+### Optional: analytics
+
+Set `VITE_GA_ID` (a Google Analytics 4 / Firebase measurement ID) in `.env.local` to count visits. Events are `step_view` (screen number, for the funnel), `trip_planned` (mode, trip-length bucket, recommended side), `prefer_changed`, `trip_failed` and `search_failed`. No place names or times are sent. Unset, nothing loads. GA4 uses cookies, so add a consent banner before promoting the app to EU visitors.

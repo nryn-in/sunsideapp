@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Sun } from 'lucide-react'
 import StepShell, { PrimaryButton } from './components/StepShell'
 import ModeStep from './components/ModeStep'
@@ -10,6 +10,7 @@ import type { Mode, Prefer } from './lib/sunside'
 import { useSteps } from './lib/steps'
 import { useTheme } from './lib/theme'
 import { nextQuarterHour, todayISO } from './lib/time'
+import { kmBucket, track } from './lib/analytics'
 
 const QUESTIONS = 4 // mode, from, to, when; the map comes after
 
@@ -38,6 +39,9 @@ export default function App() {
   const reachable = !trip.mode ? 0 : !trip.from ? 1 : !trip.to ? 2 : !result ? 3 : 4
   const current = Math.min(step, reachable)
 
+  // One event per screen: this is the funnel (0 mode, 1 from, 2 to, 3 when, 4 result).
+  useEffect(() => track('step_view', { step: current }), [current])
+
   const pickMode = (m: Mode) => {
     // Airports and road places don't mix, so switching to or from flights clears the places.
     const kindChanged = trip.mode !== null && (m === 'flight') !== (trip.mode === 'flight')
@@ -51,10 +55,12 @@ export default function App() {
     try {
       const r = await planTrip(trip)
       setResult(r)
+      track('trip_planned', { mode: trip.mode ?? '', km: kmBucket(r.distanceKm), side: r.analysis.rec.side ?? 'none' })
       setIndex(Math.max(0, r.analysis.samples.findIndex((s) => s.intensity > 0.2)))
       go(4)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.')
+      track('trip_failed', { mode: trip.mode ?? '' })
     } finally {
       setLoading(false)
     }
@@ -69,7 +75,10 @@ export default function App() {
         date={trip.date}
         result={result}
         prefer={prefer}
-        onPrefer={setPrefer}
+        onPrefer={(p) => {
+          setPrefer(p)
+          track('prefer_changed', { prefer: p })
+        }}
         index={index}
         onIndex={setIndex}
         onBack={back}
