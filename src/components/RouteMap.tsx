@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import L from 'leaflet'
 import { sunOnSide, type Sample, type SeatSide } from '../lib/sunside'
 import { Path, type LatLng } from '../lib/geo'
+import { GEOAPIFY_KEY } from '../lib/routing'
 
 /** Map padding (px) that keeps the route clear of UI drawn over the map. */
 export interface FitPadding {
@@ -77,7 +78,7 @@ export default function RouteMap({ points, samples, index, side, from, to, getPa
     const m = L.map(el.current!, { zoomControl: false, worldCopyJump: true })
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18,
-      attribution: '© OpenStreetMap',
+      attribution: GEOAPIFY_KEY ? '© OpenStreetMap · <a href="https://www.geoapify.com" target="_blank" rel="noopener">Geoapify</a>' : '© OpenStreetMap',
     }).addTo(m)
     m.attributionControl.setPrefix(false).setPosition('topright')
     routeLayer.current = L.layerGroup().addTo(m)

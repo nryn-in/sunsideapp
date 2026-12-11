@@ -26,7 +26,11 @@ Back works like pages: the on-screen arrow, the browser back button or the phone
 - **Glare weight**: `cos(altitude) × |sin(relative angle)|`, so low sun from the side counts most. Flights treat the sun as up down to −3° because of the lower horizon at cruise altitude.
 - **Time zones**: departure is local to the origin and arrival is local to the destination (`tz-lookup` + `Intl`).
 
-No backend and no API keys. Place search uses Photon (komoot); map tiles come from OpenStreetMap.
+No backend and no API keys. Place search uses Open-Meteo (cities) and Nominatim (local places); map tiles come from OpenStreetMap.
+
+### Optional: Geoapify key (better search and routing)
+
+Without a key the app uses free community services (Open-Meteo, Nominatim, OSRM demo), which can be slow or refuse traffic. With a free [Geoapify](https://www.geoapify.com) key, search finds bus stands, stations and landmarks, and routing is more reliable. Copy `.env.example` to `.env.local`, set `VITE_GEOAPIFY_KEY`, then run or deploy as usual. The key ships in the browser bundle, so restrict it to your domains in the Geoapify dashboard. If the key is missing or its daily quota runs out, the app falls back to the free services.
 
 ## Develop
 ```bash

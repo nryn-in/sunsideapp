@@ -89,7 +89,7 @@ export default function PlaceStep({ mode, value, onPick, onClear, near, exclude,
       } finally {
         if (!ctl.signal.aborted) setBusy(false)
       }
-    }, 250)
+    }, 500)
     return () => {
       clearTimeout(timer)
       ctl.abort()
